@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitHub Profile Finder</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #090c10;
+    --bg2: #0d1117;
+    --card: #161b22;
+    --border: #30363d;
+    --green: #39d353;
+    --green2: #23b743;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --repo: #1c2128;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(57,211,83,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(57,211,83,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 50px;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .logo svg {
+    width: 40px;
+    height: 40px;
+    fill: var(--green);
+    filter: drop-shadow(0 0 12px rgba(57,211,83,0.5));
+  }
+
+  header h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(1.8rem, 5vw, 2.8rem);
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, var(--green) 0%, #a0f0b0 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  header p {
+    color: var(--muted);
+    font-size: 0.85rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+
+  /* Search Box */
+  .search-wrap {
+    display: flex;
+    gap: 0;
+    margin-bottom: 50px;
+    animation: fadeDown 0.6s 0.1s ease both;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+
+  .search-wrap:focus-within {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(57,211,83,0.1), 0 0 30px rgba(57,211,83,0.08);
+  }
+
+  .search-wrap input {
+    flex: 1;
+    background: var(--card);
+    border: none;
+    outline: none;
+    padding: 18px 22px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 1rem;
+    letter-spacing: 0.5px;
+  }
+
+  .search-wrap input::placeholder { color: var(--muted); }
+
+  .search-wrap button {
+    background: var(--green);
+    border: none;
+    padding: 18px 28px;
+    color: #000;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.9rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    white-space: nowrap;
+  }
+
+  .search-wrap button:hover { background: var(--green2); }
+  .search-wrap button:active { transform: scale(0.97); }
+
+  /* Loading */
+  .loader {
+    display: none;
+    text-align: center;
+    padding: 60px 0;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .loader.show { display: block; }
+
+  .spinner {
+    width: 44px;
+    height: 44px;
+    border: 3px solid var(--border);
+    border-top-color: var(--green);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    margin: 0 auto 16px;
+  }
+
+  .loader p { color: var(--muted); font-size: 0.8rem; letter-spacing: 2px; text-transform: uppercase; }
+
+  /* Error */
+  .error-box {
+    display: none;
+    background: rgba(248,81,73,0.08);
+    border: 1px solid rgba(248,81,73,0.3);
+    border-radius: 10px;
+    padding: 20px 24px;
+    text-align: center;
+    color: #f85149;
+    font-size: 0.9rem;
+    animation: fadeIn 0.3s ease;
+    margin-bottom: 20px;
+  }
+
+  .error-box.show { display: block; }
+
+  /* Profile Card */
+  .profile-card {
+    display: none;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 32px;
+    margin-bottom: 30px;
+    animation: fadeUp 0.5s ease both;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .profile-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--green), #a0f0b0, var(--green));
+    background-size: 200%;
+    animation: shimmer 2s linear infinite;
+  }
+
+  .profile-card.show { display: block; }
+
+  .profile-top {
+    display: flex;
+    gap: 28px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .avatar-wrap {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .avatar-wrap img {
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    border: 3px solid var(--border);
+    display: block;
+    transition: border-color 0.3s;
+  }
+
+  .avatar-wrap img:hover { border-color: var(--green); }
+
+  .avatar-wrap::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+    border: 1px solid rgba(57,211,83,0.2);
+    animation: pulse-ring 2s ease infinite;
+  }
+
+  .profile-info { flex: 1; min-width: 200px; }
+
+  .profile-info h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .profile-info .username {
+    color: var(--green);
+    font-size: 0.9rem;
+    margin-bottom: 14px;
+    letter-spacing: 0.5px;
+  }
+
+  .profile-info .bio {
+    color: var(--muted);
+    font-size: 0.85rem;
+    line-height: 1.7;
+    margin-bottom: 16px;
+    font-family: 'Syne', sans-serif;
+  }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .meta-item { display: flex; align-items: center; gap: 5px; }
+
+  .meta-item svg { width: 14px; height: 14px; fill: var(--muted); flex-shrink: 0; }
+
+  /* Stats */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 28px;
+  }
+
+  .stat-box {
+    background: var(--repo);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 14px;
+    text-align: center;
+    transition: border-color 0.3s, transform 0.2s;
+  }
+
+  .stat-box:hover { border-color: var(--green); transform: translateY(-2px); }
+
+  .stat-box .num {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--green);
+    line-height: 1;
+    margin-bottom: 5px;
+  }
+
+  .stat-box .label {
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+
+  /* GitHub Link */
+  .gh-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 24px;
+    padding: 10px 20px;
+    border: 1px solid var(--green);
+    border-radius: 8px;
+    color: var(--green);
+    text-decoration: none;
+    font-size: 0.82rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: background 0.2s, color 0.2s;
+  }
+
+  .gh-link:hover { background: var(--green); color: #000; }
+  .gh-link svg { width: 16px; height: 16px; fill: currentColor; }
+
+  /* Repos */
+  .repos-section {
+    display: none;
+    animation: fadeUp 0.5s 0.1s ease both;
+  }
+
+  .repos-section.show { display: block; }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .repos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+  }
+
+  .repo-card {
+    background: var(--repo);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    text-decoration: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color 0.3s, transform 0.2s, box-shadow 0.3s;
+  }
+
+  .repo-card:hover {
+    border-color: var(--green);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px rgba(57,211,83,0.08);
+  }
+
+  .repo-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--green);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .repo-desc {
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.6;
+    flex: 1;
+    font-family: 'Syne', sans-serif;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .repo-meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .repo-meta span { display: flex; align-items: center; gap: 4px; }
+
+  .repo-meta svg { width: 13px; height: 13px; fill: var(--muted); }
+
+  .lang-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--green);
+    flex-shrink: 0;
+  }
+
+  /* Animations */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes shimmer {
+    0% { background-position: 0% 0; }
+    100% { background-position: 200% 0; }
+  }
+
+  @keyframes pulse-ring {
+    0%, 100% { opacity: 0.2; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(1.05); }
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .profile-top { flex-direction: column; align-items: center; text-align: center; }
+    .meta-row { justify-content: center; }
+    .stats-grid { grid-template-columns: repeat(3, 1fr); }
+    .search-wrap button { padding: 18px 16px; font-size: 0.8rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+        <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+      </svg>
+      <h1>GitHub Finder</h1>
+    </div>
+    <p>Search any GitHub profile instantly</p>
+  </header>
+
+  <!-- Search -->
+  <div class="search-wrap">
+    <input type="text" id="searchInput" placeholder="Enter GitHub username..." autocomplete="off" spellcheck="false">
+    <button onclick="searchUser()">Search</button>
+  </div>
+
+  <!-- Error -->
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- Loader -->
+  <div class="loader" id="loader">
+    <div class="spinner"></div>
+    <p>Fetching profile...</p>
+  </div>
+
+  <!-- Profile Card -->
+  <div class="profile-card" id="profileCard">
+    <div class="profile-top">
+      <div class="avatar-wrap">
+        <img id="avatar" src="" alt="Avatar">
+      </div>
+      <div class="profile-info">
+        <h2 id="fullName">—</h2>
+        <div class="username" id="username"></div>
+        <div class="bio" id="bio"></div>
+        <div class="meta-row" id="metaRow"></div>
+        <a class="gh-link" id="ghLink" href="#" target="_blank">
+          <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          View on GitHub
+        </a>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="num" id="reposCount">0</div>
+        <div class="label">Repositories</div>
+      </div>
+      <div class="stat-box">
+        <div class="num" id="followersCount">0</div>
+        <div class="label">Followers</div>
+      </div>
+      <div class="stat-box">
+        <div class="num" id="followingCount">0</div>
+        <div class="label">Following</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Repos Section -->
+  <div class="repos-section" id="reposSection">
+    <div class="section-title">Latest Repositories</div>
+    <div class="repos-grid" id="reposGrid"></div>
+  </div>
+
+</div>
+
+<script>
+  const input = document.getElementById('searchInput');
+  const loader = document.getElementById('loader');
+  const errorBox = document.getElementById('errorBox');
+  const profileCard = document.getElementById('profileCard');
+  const reposSection = document.getElementById('reposSection');
+
+  // Enter key support
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') searchUser();
+  });
+
+  function showLoader(v) {
+    loader.classList.toggle('show', v);
+  }
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.add('show');
+  }
+
+  function hideAll() {
+    errorBox.classList.remove('show');
+    profileCard.classList.remove('show');
+    reposSection.classList.remove('show');
+  }
+
+  function formatNum(n) {
+    if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+    return n;
+  }
+
+  function metaIcon(type) {
+    const icons = {
+      location: `<svg viewBox="0 0 16 16"><path d="M8 0C5.24 0 3 2.24 3 5c0 3.75 5 11 5 11s5-7.25 5-11c0-2.76-2.24-5-5-5zm0 7.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg>`,
+      blog: `<svg viewBox="0 0 16 16"><path d="M7.775 3.275a.75.75 0 001.06 1.06l1.25-1.25a2 2 0 112.83 2.83l-2.5 2.5a2 2 0 01-2.83 0 .75.75 0 00-1.06 1.06 3.5 3.5 0 004.95 0l2.5-2.5a3.5 3.5 0 00-4.95-4.95l-1.25 1.25zm-4.69 9.64a2 2 0 010-2.83l2.5-2.5a2 2 0 012.83 0 .75.75 0 001.06-1.06 3.5 3.5 0 00-4.95 0l-2.5 2.5a3.5 3.5 0 004.95 4.95l1.25-1.25a.75.75 0 00-1.06-1.06l-1.25 1.25a2 2 0 01-2.83 0z"/></svg>`,
+      company: `<svg viewBox="0 0 16 16"><path d="M1.5 14.25V2.75a.25.25 0 01.25-.25h8.5a.25.25 0 01.25.25v11.5M10.5 14.25V7.75a.25.25 0 01.25-.25h3a.25.25 0 01.25.25v6.5M0 14.25h16M3.5 5.25h1.5M3.5 8.25h1.5M6.5 5.25h1.5M6.5 8.25h1.5M3.5 11.25h1.5M6.5 11.25h1.5"/></svg>`,
+      twitter: `<svg viewBox="0 0 16 16"><path d="M5.026 15c6.038 0 9.341-5.003 9.341-9.334 0-.14 0-.282-.006-.422A6.685 6.685 0 0016 3.542a6.658 6.658 0 01-1.889.518 3.301 3.301 0 001.447-1.817 6.533 6.533 0 01-2.087.793A3.286 3.286 0 007.875 6.03a9.325 9.325 0 01-6.767-3.429 3.289 3.289 0 001.018 4.382A3.323 3.323 0 01.64 6.575v.045a3.288 3.288 0 002.632 3.218 3.203 3.203 0 01-.865.115 3.23 3.23 0 01-.614-.057 3.283 3.283 0 003.067 2.277A6.588 6.588 0 010 13.29a9.29 9.29 0 005.026 1.471"/></svg>`
+    };
+    return icons[type] || '';
+  }
+
++EOF
